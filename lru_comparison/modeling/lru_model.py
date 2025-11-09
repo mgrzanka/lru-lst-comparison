@@ -1,24 +1,5 @@
 import torch
 from torch import nn
-from torch.utils.data import DataLoader, TensorDataset
-from typing import Literal
-
-
-
-class RecursiveModel(nn.Module):
-    def __init__(self, input_size, hidden_size, output_size, recursive_model_type: Literal["LRU", "LSTM"]):
-        super().__init__()
-        if recursive_model_type == 'LRU':
-            self.recursive_block = LRU(input_size, hidden_size, output_size)
-        else:
-            self.recursive_block = nn.LSTM(input_size, hidden_size, batch_first=True)
-        self.output_layer = nn.Linear(hidden_size, output_size)
-
-    def forward(self, x):
-        output, _ = self.recursive_block(x)
-        # @TODO: LRUBlock przetwarza pojedynczy krok czasowy, trzeba przejść po całej sekwencji.
-        return self.output_layer(output[:, -1, :])
-
 
 
 class LRU(nn.Module):
