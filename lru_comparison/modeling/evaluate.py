@@ -1,12 +1,26 @@
-import torch
 import typing
 
+import torch
 
-def evaluate(model,
-             val_data_loader,
-             criterion,
-             model_type: typing.Literal["lstm-many-to-one", "lstm-many-to-many", "lru"] = "lstm-many-to-one",
-             classification_evaluation_func=None):
+import wandb
+
+
+def evaluate(
+    model,
+    val_data_loader,
+    criterion,
+    model_type: typing.Literal[
+        "lstm-many-to-one", "lstm-many-to-many", "lru"
+    ] = "lstm-many-to-one",
+    classification_evaluation_func=None,
+    only_last_timestep_error=False,
+    PAD: int | None = None,
+    for_loss_transformations=None,
+    wandb_cfg=None,
+    model_name=None,
+    log_to_wandb=True,
+    print_acc=True,
+):
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model.eval()
 
@@ -15,6 +29,11 @@ def evaluate(model,
     total = 0
     all_preds = []
     all_targets = []
+
+    if wandb_cfg is not None and wandb.run is None:
+        wandb.init(project=f"{wandb_cfg['name']}_TESTING", config=wandb_cfg["config"])
+
+    prefix = f"{model_name}_" if model_name else ""
 
     with torch.no_grad():
         for batch in val_data_loader:
@@ -33,12 +52,25 @@ def evaluate(model,
             else:
                 out, hidden = model(inputs, lstm_type=model_type)
 
+            if PAD is not None:
+                seq_lengths = (inputs != PAD).sum(dim=1)
+                last_valid_indices = seq_lengths - 1
+                batch_indices = torch.arange(inputs.size(0)).to(inputs.device)
+
+                out = out[batch_indices, last_valid_indices]
+                out = out.unsqueeze(1)
+                if for_loss_transformations:
+                    targets = for_loss_transformations(targets)
+
             if isinstance(criterion, torch.nn.CrossEntropyLoss):
                 B, T, V = out.size()
-                loss = criterion(
-                    out.view(B*T, V),        # (B*T, VOCAB_SIZE)
-                    targets.view(B*T)        # (B*T)
-                )
+                if model_type == "lstm-many-to-one" or only_last_timestep_error:
+                    targets_ce = targets if len(targets.shape) == 1 else targets[:, -1]
+                    out_ce = out[:, -1, :]
+                else:
+                    targets_ce = targets.reshape(B * T)
+                    out_ce = out.reshape(B * T, V)
+                loss = criterion(out_ce, targets_ce)
             else:
                 loss = criterion(out, targets)
 
@@ -58,14 +90,23 @@ def evaluate(model,
                 all_targets.append(targets.detach().cpu().reshape(-1))
 
     val_loss /= len(val_data_loader)
+    val_acc = None
+    if classification_evaluation_func is not None and total > 0:
+        val_acc = correct / total
 
     all_preds = torch.cat(all_preds).numpy().reshape(-1)
     all_targets = torch.cat(all_targets).numpy().reshape(-1)
 
-    print(f"Val Loss: {val_loss:.4f}")
+    if print_acc:
+        print(f"Val Loss: {val_loss:.4f}")
+        if classification_evaluation_func is not None:
+            print(f"Val Acc: {val_acc:.4f}")
 
-    if classification_evaluation_func is not None and total > 0:
-        val_acc = correct / total
-        print(f"Val Acc: {val_acc:.4f}")
+    if log_to_wandb and wandb.run is not None:
+        log_dict = {
+            f"{prefix}test_loss": val_loss,
+            f"{prefix}test_accuracy": val_acc,
+        }
+        wandb.log(log_dict)
 
-    return all_preds, all_targets
+    return all_preds, all_targets, val_loss, val_acc
