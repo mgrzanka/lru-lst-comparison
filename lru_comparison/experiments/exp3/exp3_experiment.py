@@ -71,7 +71,7 @@ class NoiseMemorySeqExp:
             "lstm": {
                 "model": lstm,
                 "optimizer": lstm_optimizer,
-                "model_type": "lstm-many-to-many",
+                "model_type": "lstm-many-to-one",
             },
             "lru": {
                 "model": lru, 
@@ -96,7 +96,7 @@ class NoiseMemorySeqExp:
                 model_type=model_data["model_type"],
                 classification_evaluation_func=self._regression_threshold_eval,
                 only_last_timestep_error=self.only_last_timestop_error,
-                PAD=self.PAD,
+                PAD=None,
                 model_name=model_name,
             )
             print(f"EVALUATING {model_name.upper()}")
@@ -112,11 +112,17 @@ class NoiseMemorySeqExp:
             )
         
     def _regression_threshold_eval(self, preds, targets):
-        last_preds = preds[:, -1] if preds.dim() == 3 else preds
+        # last_preds = preds[:, -1] if preds.dim() == 3 else preds
+        if preds.dim() == 3:
+            last_preds = preds[:, -1, 0]
+        else:
+            last_preds = preds.squeeze(-1)
 
-        abs_error = torch.abs(last_preds - targets)
+        targets_flat = targets.squeeze(-1)
+
+        abs_error = torch.abs(last_preds - targets_flat)
         correct = (abs_error < self.error_threshold).sum().item()
-        total = targets.shape[0]
+        total = targets.size(0)
 
         return correct, total
 

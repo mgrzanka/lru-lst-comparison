@@ -48,17 +48,19 @@ def evaluate(
             targets = targets.to(device)
 
             if model_type == "lru":
-                out, state = model.forward_inference(inputs)
+                # out, state = model.forward_inference(inputs)
+                out = model(inputs)
             else:
                 out, hidden = model(inputs, lstm_type=model_type)
 
             if PAD is not None:
-                seq_lengths = (inputs != PAD).sum(dim=1)
-                last_valid_indices = seq_lengths - 1
-                batch_indices = torch.arange(inputs.size(0)).to(inputs.device)
+                if out.dim() == 3 and out.size(1) > 1:
+                    seq_lengths = (inputs != PAD).sum(dim=1)
+                    last_valid_indices = seq_lengths - 1
+                    batch_indices = torch.arange(inputs.size(0)).to(inputs.device)
 
-                out = out[batch_indices, last_valid_indices]
-                out = out.unsqueeze(1)
+                    out = out[batch_indices, last_valid_indices]
+                    out = out.unsqueeze(1)
                 if for_loss_transformations:
                     targets = for_loss_transformations(targets)
 
@@ -72,12 +74,24 @@ def evaluate(
                     out_ce = out.reshape(B * T, V)
                 loss = criterion(out_ce, targets_ce)
             else:
-                loss = criterion(out, targets)
+                if only_last_timestep_error:
+                    if out.dim() == 3:
+                        out_final = out[:, -1, :]
+                    else:
+                        out_final = out
+                    if targets.dim() == 1:
+                        targets = targets.unsqueeze(1)
+                    loss = criterion(out_final, targets)
+                else:
+                    loss = criterion(out, targets)
 
             val_loss += loss.item()
 
             if classification_evaluation_func is not None:
-                _, predicted = torch.max(out, dim=-1)
+                if isinstance(criterion, torch.nn.CrossEntropyLoss):
+                    _, predicted = torch.max(out, dim=-1)
+                else:
+                    predicted = out
 
                 evaluation_res = classification_evaluation_func(predicted, targets)
                 correct += evaluation_res[0]

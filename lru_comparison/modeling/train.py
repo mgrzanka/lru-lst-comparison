@@ -58,12 +58,13 @@ def train(
                 out, hidden = model(inputs, lstm_type=model_type)
 
             if PAD is not None:
-                seq_lengths = (inputs != PAD).sum(dim=1)
-                last_valid_indices = seq_lengths - 1
-                batch_indices = torch.arange(inputs.size(0)).to(inputs.device)
+                if out.dim() == 3 and out.size(1) > 1:
+                    seq_lengths = (inputs != PAD).sum(dim=1)
+                    last_valid_indices = seq_lengths - 1
+                    batch_indices = torch.arange(inputs.size(0)).to(inputs.device)
 
-                out = out[batch_indices, last_valid_indices]
-                out = out.unsqueeze(1)
+                    out = out[batch_indices, last_valid_indices]
+                    out = out.unsqueeze(1)
                 if for_loss_transformations:
                     targets = for_loss_transformations(targets)
 
@@ -89,7 +90,10 @@ def train(
             running_loss += loss.item()
 
             if classification_evaluation_func is not None:
-                _, predicted = torch.max(out, dim=-1)
+                if isinstance(criterion, torch.nn.CrossEntropyLoss):
+                    _, predicted = torch.max(out, dim=-1)
+                else:
+                    predicted = out
                 eval_res = classification_evaluation_func(predicted, targets)
                 correct += eval_res[0]
                 total += eval_res[1]
