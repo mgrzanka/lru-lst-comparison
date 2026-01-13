@@ -23,14 +23,14 @@ class NoiseMemorySeqExp:
         lag,
     ) -> None:
         dataset = NoiseMemorySequencesDataset(
-            task_type=type, lag=lag, n_samples=2000
+            task_type=type, lag=lag, n_samples=2000, n=1
         )
         train_size = int(0.75 * len(dataset))
         val_size = len(dataset) - train_size
         self.train_dataset, self.val_dataset = random_split(dataset, [train_size, val_size])
         
         self.test_dataset = NoiseMemorySequencesDataset(
-            task_type=type, lag=lag, n_samples=1000
+            task_type=type, lag=lag, n_samples=1000, n=1
         )
 
         collate = self._pad_collate_fn
@@ -39,6 +39,10 @@ class NoiseMemorySeqExp:
         self.PAD = 0.0
 
         self.error_threshold = 0.1 if type == "c" else 0.2
+
+        self.for_loss_transformations = None
+        if type == "c":
+            self.for_loss_transformations = lambda t: t[:, 0:1]
 
         self.train_loader = DataLoader(
             self.train_dataset, batch_size=batch_size, shuffle=True, collate_fn=collate
@@ -79,6 +83,9 @@ class NoiseMemorySeqExp:
                 "model_type": "lru"
             },
         }
+
+
+
     
 
     def run_experiment(self):
@@ -98,6 +105,7 @@ class NoiseMemorySeqExp:
                 only_last_timestep_error=self.only_last_timestop_error,
                 PAD=None,
                 model_name=model_name,
+                for_loss_transformations=self.for_loss_transformations,
             )
             print(f"EVALUATING {model_name.upper()}")
             evaluate(
@@ -107,8 +115,9 @@ class NoiseMemorySeqExp:
                 model_type=model_data["model_type"],
                 classification_evaluation_func=self._regression_threshold_eval,
                 only_last_timestep_error=self.only_last_timestop_error,
-                PAD=self.PAD,
+                PAD=None,
                 model_name=model_name,
+                for_loss_transformations=self.for_loss_transformations,
             )
         
     def _regression_threshold_eval(self, preds, targets):
@@ -118,9 +127,13 @@ class NoiseMemorySeqExp:
         else:
             last_preds = preds.squeeze(-1)
 
-        targets_flat = targets.squeeze(-1)
+        # targets_flat = targets.squeeze(-1)
+        if targets.dim() == 2 and targets.size(1) == 2:
+            clean_targets = targets[:, 1]
+        else:
+            clean_targets = targets.squeeze(-1)
 
-        abs_error = torch.abs(last_preds - targets_flat)
+        abs_error = torch.abs(last_preds - clean_targets)
         correct = (abs_error < self.error_threshold).sum().item()
         total = targets.size(0)
 
