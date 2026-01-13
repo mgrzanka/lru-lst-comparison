@@ -77,7 +77,11 @@ def train(
                     out_ce = out.reshape(B * T, V)
                 loss = criterion(out_ce, targets_ce)
             else:
-                loss = criterion(out, targets)
+                if only_last_timestep_error:
+                    out_mse = out[:, -1, :] 
+                    loss = criterion(out_mse, targets)
+                else:
+                    loss = criterion(out, targets)
 
             loss.backward()
             optimizer.step()
@@ -109,8 +113,12 @@ def train(
         train_epoch_acc, val_preds_counts, val_targets_counts = None, None, None
         if classification_evaluation_func is not None:
             train_epoch_acc = correct / total
-            val_preds_counts = np.bincount(all_preds)
-            val_targets_counts = np.bincount(all_targets)
+            if all_preds.dtype in [np.int64, np.int32] and all_targets.dtype in [np.int64, np.int32]:
+                val_preds_counts = np.bincount(all_preds)
+                val_targets_counts = np.bincount(all_targets)
+            else:
+                val_preds_counts = wandb.Histogram(all_preds) if wandb.run is not None else None
+                val_targets_counts = wandb.Histogram(all_targets) if wandb.run is not None else None
 
         if epoch % (num_epochs // 10) == 0 or epoch == num_epochs - 1:
             print(f"Epoch [{epoch+1}/{num_epochs}] " f"Loss: {train_epoch_loss:.4f} ")
