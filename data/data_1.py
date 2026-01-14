@@ -1,5 +1,7 @@
 from random import random
 import numpy as np
+import torch
+from torch.nn.utils.rnn import pad_sequence
 
 def _embedded_reber_grammar():
     word = "B"
@@ -47,5 +49,9 @@ def get_data(size=256):
             seq_y.append(alphabet_Y[char])
         onehot.append(np.array(seq, dtype=np.float32))
         onehot_y.append(np.array(seq_y, dtype=np.float32))
+    onehot = [torch.tensor(s) for s in onehot]
+    onehot_y = [torch.tensor(s) for s in onehot_y]
+    onehot = pad_sequence(onehot, batch_first=True, padding_value=0.0)
+    onehot_y = pad_sequence(onehot_y, batch_first=True, padding_value=0.0)
     return onehot, onehot_y
 
