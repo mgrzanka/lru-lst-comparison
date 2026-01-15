@@ -155,4 +155,3 @@ class NoiseMemorySeqExp:
                 
                 with torch.no_grad():
                     param[start:end].fill_(value)
-        print(f"Zainicjalizowano biasy bramki zapominania wartością: {value}")
