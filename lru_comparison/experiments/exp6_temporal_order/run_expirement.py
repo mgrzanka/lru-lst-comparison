@@ -46,7 +46,7 @@ def run_experiment(task_type):
             hidden_size=hidden_size,
             n_samples_train=1000,
             n_samples_test=1000,
-            seed=SEED,
+            seed=seed,
         )
         results = experiment.run_experiment()
         all_results.append(results)
