@@ -1,7 +1,10 @@
 from lru_comparison.experiments.exp2_noise_free_and_noisy_sequences.exp2_experiment import (
     NoiseFreeNoisySeqExp,
 )
+from lru_comparison.utils import set_seed
 import wandb
+
+SEED = 42
 
 hidden_size = 64
 emb_dim = 16
@@ -23,6 +26,7 @@ def run_experiment(task_type):
     n_distractors = [2, 10, 20]
     for lag in lags:
         for n_distr in n_distractors:
+            set_seed(SEED)
             print(f"{lag=}, {n_distr=}")
             wandb_config = {**wandb_cfg_base, "lag": lag, "n_distractors": n_distr}
             wandb.init(
@@ -34,7 +38,7 @@ def run_experiment(task_type):
             )
 
             experiment = NoiseFreeNoisySeqExp(
-                task_type, lr, batch_size, emb_dim, hidden_size, lag, n_distr
+                task_type, lr, batch_size, emb_dim, hidden_size, lag, n_distr, seed=SEED
             )
             experiment.run_experiment()
 

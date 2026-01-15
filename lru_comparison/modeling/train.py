@@ -58,7 +58,13 @@ def train(
                 out, hidden = model(inputs, lstm_type=model_type)
 
             if PAD is not None:
-                seq_lengths = (inputs != PAD).sum(dim=1)
+                if inputs.dim() == 2:
+                    seq_lengths = (inputs != PAD).sum(dim=1)
+                elif inputs.dim() == 3:
+                    seq_lengths = (inputs != PAD).any(dim=-1).long().sum(dim=1)
+                else:
+                    raise ValueError(f"Unsupported input dimension: {inputs.dim()}")
+
                 last_valid_indices = seq_lengths - 1
                 batch_indices = torch.arange(inputs.size(0)).to(inputs.device)
 
@@ -77,6 +83,7 @@ def train(
                     out_ce = out.reshape(B * T, V)
                 loss = criterion(out_ce, targets_ce)
             else:
+                out = out.squeeze(1) if out.dim() > targets.dim() else out
                 loss = criterion(out, targets)
 
             loss.backward()
@@ -109,8 +116,8 @@ def train(
         train_epoch_acc, val_preds_counts, val_targets_counts = None, None, None
         if classification_evaluation_func is not None:
             train_epoch_acc = correct / total
-            val_preds_counts = np.bincount(all_preds)
-            val_targets_counts = np.bincount(all_targets)
+            val_preds_counts = np.bincount(all_preds.astype(np.int64))
+            val_targets_counts = np.bincount(all_targets.astype(np.int64))
 
         if epoch % (num_epochs // 10) == 0 or epoch == num_epochs - 1:
             print(f"Epoch [{epoch+1}/{num_epochs}] " f"Loss: {train_epoch_loss:.4f} ")

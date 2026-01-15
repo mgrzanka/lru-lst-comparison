@@ -11,6 +11,7 @@ from lru_comparison.modeling.evaluate import evaluate
 from lru_comparison.modeling.lru_model import LRU
 from lru_comparison.modeling.lstm_model import LSTM
 from lru_comparison.modeling.train import train
+from lru_comparison.utils import get_generator
 import wandb
 
 
@@ -24,6 +25,7 @@ class NoiseFreeNoisySeqExp:
         hidden_size,
         lag,
         n_distractors,
+        seed: int = 42,
     ) -> None:
         dataset = NoiseFreeAndNoisySequencesDataset(
             task_type=type, n_samples=1500, lag=lag, n_distractors=n_distractors
@@ -31,7 +33,10 @@ class NoiseFreeNoisySeqExp:
         train_size = int(0.75 * len(dataset))
         val_size = len(dataset) - train_size
 
-        self.train_dataset, self.val_dataset = random_split(dataset, [train_size, val_size])
+        generator = get_generator(seed)
+        self.train_dataset, self.val_dataset = random_split(
+            dataset, [train_size, val_size], generator=generator
+        )
         self.test_dataset = NoiseFreeAndNoisySequencesDataset(
             task_type=type, n_samples=1000, lag=lag, n_distractors=n_distractors
         )
@@ -50,7 +55,7 @@ class NoiseFreeNoisySeqExp:
             self.for_loss_transformations = None
 
         self.train_loader = DataLoader(
-            self.train_dataset, batch_size=batch_size, shuffle=True, collate_fn=collate
+            self.train_dataset, batch_size=batch_size, shuffle=True, collate_fn=collate, generator=generator
         )
         self.val_loader = DataLoader(
             self.val_dataset, batch_size=batch_size, shuffle=False, collate_fn=collate
