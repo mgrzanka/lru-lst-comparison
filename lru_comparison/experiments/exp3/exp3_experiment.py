@@ -21,6 +21,7 @@ class NoiseMemorySeqExp:
         batch_size,
         hidden_size,
         lag,
+        lstm_gate
     ) -> None:
         dataset = NoiseMemorySequencesDataset(
             task_type=type, lag=lag, n_samples=2000, n=1
@@ -62,6 +63,8 @@ class NoiseMemorySeqExp:
             input_size=1,
             num_layers=1,
         )
+
+        self.initialize_forget_gate_bias(lstm, value=lstm_gate)
 
         lru = LRU(
             hidden_size=hidden_size,
@@ -143,3 +146,13 @@ class NoiseMemorySeqExp:
         inputs, targets = zip(*batch)
         inputs_padded = pad_sequence(inputs, batch_first=True, padding_value=0.0)
         return inputs_padded, torch.stack(targets)
+    
+    def initialize_forget_gate_bias(model: LSTM, value: float = 1.0):
+        for name, param in model.lstm.named_parameters():
+            if "bias" in name:
+                n = param.size(0)
+                start, end = n // 4, n // 2
+                
+                with torch.no_grad():
+                    param[start:end].fill_(value)
+        print(f"Zainicjalizowano biasy bramki zapominania wartością: {value}")

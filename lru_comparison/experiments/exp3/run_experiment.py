@@ -4,7 +4,8 @@ import wandb
 hidden_size = 64
 batch_size = 32
 lr = 1e-3
-n_epochs = 200
+n_epochs = 600
+gate = 0.5
 
 def run_experiment(task_type):
     wandb_cfg_base = {
@@ -24,14 +25,14 @@ def run_experiment(task_type):
 
         wandb.init(
             project="LSTM_LRU_EXPERIMENT_3",
-            name=f"task_3{task_type}_lag_{lag}",
+            name=f"task_3{task_type}_lag_{lag}_lr{lr}_hs{hidden_size}_gate{gate}",
             config=wandb_config,
             reinit=True,
             tags=[f"task_3{task_type}", f"lag_{lag}"]
         )
 
         experiment = NoiseMemorySeqExp(
-            task_type, lr, batch_size, hidden_size, lag
+            task_type, lr, batch_size, hidden_size, lag, gate
         )
 
         experiment.run_experiment()
