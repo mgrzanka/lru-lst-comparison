@@ -3,7 +3,7 @@ from lru_comparison.utils import set_seed
 import wandb
 import numpy as np
 
-SEED = 42
+seeds = [42, 52, 62, 72, 82]
 
 hidden_size = 64
 batch_size = 20
@@ -20,17 +20,17 @@ def run_experiment(task_type):
         "hidden_size": hidden_size,
         "batch_size": batch_size,
         "lr": lr,
-        "seed": SEED,
     }
 
     all_results = []
 
     for i in range(N_TESTS):
-        set_seed(SEED)
+        seed = seeds[i]
+        set_seed(seed)
 
         print(f"TEST {i+1}/{N_TESTS} - Task 6{task_type}")
 
-        wandb_config = {**wandb_cfg_base, "run": i}
+        wandb_config = {**wandb_cfg_base, "run": i, "seed": seed}
         wandb.init(
             project="LSTM_LRU_EXPERIMENT_6",
             name=f"task_6{task_type}_run{i}",
