@@ -1,0 +1,138 @@
+import typing
+
+import numpy as np
+import torch
+
+from lru_comparison.modeling.evaluate import evaluate
+import wandb
+
+
+def train(
+    model,
+    train_data_loader,
+    val_data_loader,
+    optimizer,
+    criterion,
+    num_epochs,
+    model_type: typing.Literal[
+        "lstm-many-to-one", "lstm-many-to-many", "lru", "lru-many-to-one"
+    ] = "lstm-many-to-one",
+    wandb_cfg=None,
+    classification_evaluation_func=None,
+    only_last_timestep_error=False,
+    PAD: int | None = None,
+    for_loss_transformations=None,
+    model_name=None,
+):
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    model.to(device)
+
+    if wandb_cfg:
+        wandb.init(project=f"{wandb_cfg['name']}_TRAINING", config=wandb_cfg["config"])
+
+    prefix = f"{model_name}_" if model_name else ""
+
+    for epoch in range(num_epochs):
+        model.train()
+        running_loss = 0.0
+        correct = 0
+        total = 0
+        
+
+        for batch in train_data_loader:
+            if len(batch) == 3:
+                inputs, targets, lengths = batch[0], batch[1], batch[2]
+            elif isinstance(batch, (list, tuple)) and len(batch) >= 2:
+                inputs, targets = batch[0], batch[1]
+                lengths=None
+            else:
+                raise ValueError(
+                    "Each batch must contain at least (inputs, targets). "
+                    f"Got batch of type {type(batch)} with len={len(batch) if hasattr(batch, '__len__') else 'N/A'}"
+                )
+
+            inputs = inputs.to(device)
+            targets = targets.to(device)
+
+            optimizer.zero_grad()
+
+            if model_type == "lru":
+                out = model(inputs)
+            elif model_type == "lru-many-to-one":
+                out = model(inputs, lru_type=model_type, lengths=lengths)
+            else:
+                out, hidden = model(inputs, lstm_type=model_type, lengths=lengths)
+
+            if PAD is not None:
+                seq_lengths = (inputs != PAD).sum(dim=1)
+                last_valid_indices = seq_lengths - 1
+                batch_indices = torch.arange(inputs.size(0)).to(inputs.device)
+
+                out = out[batch_indices, last_valid_indices]
+                out = out.unsqueeze(1)
+                if for_loss_transformations:
+                    targets = for_loss_transformations(targets)
+
+            if isinstance(criterion, torch.nn.CrossEntropyLoss):
+                B, T, V = out.size()
+                if model_type == "lstm-many-to-one" or only_last_timestep_error:
+                    targets_ce = targets if len(targets.shape) == 1 else targets[:, -1]
+                    out_ce = out[:, -1, :]
+                else:
+                    targets_ce = targets.reshape(B * T)
+                    out_ce = out.reshape(B * T, V)
+                loss = criterion(out_ce, targets_ce)
+            else:
+                loss = criterion(out, targets)
+
+            loss.backward()
+            optimizer.step()
+
+            running_loss += loss.item()
+
+            if classification_evaluation_func is not None:
+                _, predicted = torch.max(out, dim=-1)
+                eval_res = classification_evaluation_func(predicted, targets)
+                correct += eval_res[0]
+                total += eval_res[1]
+
+        all_preds, all_targets, val_loss, val_acc = evaluate(
+            model,
+            val_data_loader,
+            criterion,
+            model_type,
+            classification_evaluation_func,
+            only_last_timestep_error,
+            PAD,
+            for_loss_transformations,
+            wandb_cfg=None,
+            model_name=model_name,
+            log_to_wandb=False,
+            print_acc=False,
+        )
+        train_epoch_loss = running_loss / len(train_data_loader)
+
+        train_epoch_acc, val_preds_counts, val_targets_counts = None, None, None
+        if classification_evaluation_func is not None:
+            train_epoch_acc = correct / total
+            val_preds_counts = np.bincount(all_preds)
+            val_targets_counts = np.bincount(all_targets)
+
+        division = num_epochs // 10 if num_epochs // 10 != 0 else 1
+
+        if epoch % division == 0 or epoch == num_epochs - 1:
+            print(f"Epoch [{epoch+1}/{num_epochs}] " f"Loss: {train_epoch_loss:.4f} ")
+            if classification_evaluation_func is not None:
+                print(f"Train acc: {train_epoch_acc:.4f}, Val acc: {val_acc}")
+
+        if wandb.run is not None:
+            log_dict = {
+                f"{prefix}train_loss": train_epoch_loss,
+                f"{prefix}train_accuracy": train_epoch_acc,
+                f"{prefix}val_loss": val_loss,
+                f"{prefix}val_accuracy": val_acc,
+                f"{prefix}val_preds_counts": val_preds_counts,
+                f"{prefix}val_targets_counts": val_targets_counts,
+                "epoch": epoch,
+            }
+            wandb.log(log_dict)
