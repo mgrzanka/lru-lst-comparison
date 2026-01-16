@@ -66,7 +66,7 @@ def train(
                     else:
                         raise ValueError(f"Unsupported input dimension: {inputs.dim()}")
 
-                    last_valid_indices = seq_lengths - 1
+                    last_valid_indices = seq_lengths - 1    # PADing is only for many-to-one
                     batch_indices = torch.arange(inputs.size(0)).to(inputs.device)
 
                     out = out[batch_indices, last_valid_indices]
