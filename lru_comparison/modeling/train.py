@@ -3,7 +3,6 @@ import typing
 import numpy as np
 import torch
 import wandb
-import wandb
 
 from lru_comparison.modeling.evaluate import evaluate
 

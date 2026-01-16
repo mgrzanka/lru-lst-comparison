@@ -4,7 +4,6 @@ import torch
 from torch.nn.utils.rnn import pad_sequence
 from torch.utils.data import DataLoader, random_split
 import wandb
-import wandb
 
 from lru_comparison.experiments.exp2_noise_free_and_noisy_sequences.exp2_dataset import (
     NoiseFreeAndNoisySequencesDataset,
