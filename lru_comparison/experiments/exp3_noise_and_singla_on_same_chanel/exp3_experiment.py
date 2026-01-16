@@ -5,7 +5,7 @@ from torch.nn.utils.rnn import pad_sequence
 from torch.utils.data import DataLoader, random_split
 import wandb
 
-from lru_comparison.experiments.exp3.exp3_dataset import (
+from lru_comparison.experiments.exp3_noise_and_singla_on_same_chanel.exp3_dataset import (
     NoiseMemorySequencesDataset,
 )
 from lru_comparison.modeling.evaluate import evaluate

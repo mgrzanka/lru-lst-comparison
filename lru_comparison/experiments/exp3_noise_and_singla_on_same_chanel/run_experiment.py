@@ -1,6 +1,6 @@
 import wandb
 
-from lru_comparison.experiments.exp3.exp3_experiment import (
+from lru_comparison.experiments.exp3_noise_and_singla_on_same_chanel.exp3_experiment import (
     NoiseMemorySeqExp,
 )
 
