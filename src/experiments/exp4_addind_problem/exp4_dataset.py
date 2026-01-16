@@ -1,7 +1,7 @@
-import torch
-from torch.utils.data import Dataset, DataLoader
-from torch.nn.utils.rnn import pad_sequence
 import numpy as np
+import torch
+from torch.nn.utils.rnn import pad_sequence
+from torch.utils.data import DataLoader, Dataset
 
 
 class DynamicAddingDataset(Dataset):
@@ -33,6 +33,7 @@ class DynamicAddingDataset(Dataset):
 
         return torch.from_numpy(x), torch.from_numpy(y)
 
+
 def get_adding_problem_loader(n_examples, batch_size=32, min_T=100, max_T=500):
     dataset = DynamicAddingDataset(n_examples, min_T, max_T)
 
@@ -43,6 +44,6 @@ def get_adding_problem_loader(n_examples, batch_size=32, min_T=100, max_T=500):
         collate_fn=lambda b: (
             pad_sequence([item[0] for item in b], batch_first=True, padding_value=0.0),
             torch.stack([item[1] for item in b]),
-            torch.tensor([len(item[0]) for item in b], dtype=torch.long)
-        )
+            torch.tensor([len(item[0]) for item in b], dtype=torch.long),
+        ),
     )

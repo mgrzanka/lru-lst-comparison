@@ -1,9 +1,8 @@
-import wandb
-
 from src.experiments.exp2_noise_free_and_noisy_sequences.exp2_experiment import (
     NoiseFreeNoisySeqExp,
 )
 from src.utils import set_seed
+import wandb
 
 SEED = 42
 

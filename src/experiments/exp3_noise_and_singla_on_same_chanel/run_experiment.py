@@ -1,8 +1,7 @@
-import wandb
-
 from src.experiments.exp3_noise_and_singla_on_same_chanel.exp3_experiment import (
     NoiseMemorySeqExp,
 )
+import wandb
 
 hidden_size = 64
 batch_size = 32

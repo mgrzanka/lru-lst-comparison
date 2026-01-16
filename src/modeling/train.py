@@ -2,9 +2,9 @@ import typing
 
 import numpy as np
 import torch
-import wandb
 
 from src.modeling.evaluate import evaluate
+import wandb
 
 
 def train(
@@ -66,7 +66,7 @@ def train(
                     else:
                         raise ValueError(f"Unsupported input dimension: {inputs.dim()}")
 
-                    last_valid_indices = seq_lengths - 1    # PADing is only for many-to-one
+                    last_valid_indices = seq_lengths - 1  # PADing is only for many-to-one
                     batch_indices = torch.arange(inputs.size(0)).to(inputs.device)
 
                     out = out[batch_indices, last_valid_indices]
@@ -131,7 +131,9 @@ def train(
                 val_preds_counts = np.bincount(all_preds)
                 val_targets_counts = np.bincount(all_targets)
             else:
-                val_preds_counts = wandb.Histogram(all_preds.tolist()) if wandb.run is not None else None
+                val_preds_counts = (
+                    wandb.Histogram(all_preds.tolist()) if wandb.run is not None else None
+                )
                 val_targets_counts = (
                     wandb.Histogram(all_targets.tolist()) if wandb.run is not None else None
                 )

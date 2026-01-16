@@ -20,29 +20,25 @@ lint:
 
 .PHONY: format
 format:
-	isort lru_comparison
-	black lru_comparison
+	isort src
+	black src
 
 .PHONY: create_environment
 create_environment:
 	@bash -c "if [ ! -z `which virtualenvwrapper.sh` ]; then source `which virtualenvwrapper.sh`; mkvirtualenv $(PROJECT_NAME) --python=$(PYTHON_INTERPRETER); else mkvirtualenv.bat $(PROJECT_NAME) --python=$(PYTHON_INTERPRETER); fi"
 	@echo ">>> New virtualenv created. Activate with:\nworkon $(PROJECT_NAME)"
 
-.PHONY: run_exp1
-run_exp2:
-	$(PYTHON_INTERPRETER) -m lru_comparison.experiments.exp2_noise_free_and_noisy_sequences.run_experiment
-
 .PHONY: run_exp2
 run_exp2:
-	$(PYTHON_INTERPRETER) -m lru_comparison.experiments.exp2_noise_free_and_noisy_sequences.run_experiment
+	$(PYTHON_INTERPRETER) -m src.experiments.exp2_noise_free_and_noisy_sequences.run_experiment
 
 .PHONY: run_exp3
-run_exp2:
-	$(PYTHON_INTERPRETER) -m lru_comparison.experiments.exp2_noise_free_and_noisy_sequences.run_experiment
+run_exp3:
+	$(PYTHON_INTERPRETER) -m src.experiments.exp3_noise_and_singla_on_same_chanel.run_experiment
 
-.PHONY: run_exp4
-run_exp2:
-	$(PYTHON_INTERPRETER) -m lru_comparison.experiments.exp2_noise_free_and_noisy_sequences.run_experiment
+.PHONY: run_exp6
+run_exp6:
+	$(PYTHON_INTERPRETER) -m src.experiments.exp6_temporal_order.run_experiment
 
 .PHONY: notebook
 notebook:
