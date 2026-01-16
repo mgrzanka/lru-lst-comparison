@@ -3,6 +3,7 @@ import typing
 import torch
 from torch.nn.utils.rnn import pad_sequence
 from torch.utils.data import DataLoader, random_split
+import wandb
 
 from lru_comparison.experiments.exp2_noise_free_and_noisy_sequences.exp2_dataset import (
     NoiseFreeAndNoisySequencesDataset,
@@ -11,7 +12,6 @@ from lru_comparison.modeling.evaluate import evaluate
 from lru_comparison.modeling.lru_model import LRU
 from lru_comparison.modeling.lstm_model import LSTM
 from lru_comparison.modeling.train import train
-import wandb
 
 
 class NoiseFreeNoisySeqExp:

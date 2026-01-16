@@ -2,9 +2,9 @@ import typing
 
 import numpy as np
 import torch
+import wandb
 
 from lru_comparison.modeling.evaluate import evaluate
-import wandb
 
 
 def train(
@@ -79,7 +79,7 @@ def train(
                 loss = criterion(out_ce, targets_ce)
             else:
                 if only_last_timestep_error:
-                    out_mse = out[:, -1, :] 
+                    out_mse = out[:, -1, :]
                     loss = criterion(out_mse, targets)
                 else:
                     loss = criterion(out, targets)
@@ -118,12 +118,17 @@ def train(
         train_epoch_acc, val_preds_counts, val_targets_counts = None, None, None
         if classification_evaluation_func is not None:
             train_epoch_acc = correct / total
-            if all_preds.dtype in [np.int64, np.int32] and all_targets.dtype in [np.int64, np.int32]:
+            if all_preds.dtype in [np.int64, np.int32] and all_targets.dtype in [
+                np.int64,
+                np.int32,
+            ]:
                 val_preds_counts = np.bincount(all_preds)
                 val_targets_counts = np.bincount(all_targets)
             else:
                 val_preds_counts = wandb.Histogram(all_preds) if wandb.run is not None else None
-                val_targets_counts = wandb.Histogram(all_targets) if wandb.run is not None else None
+                val_targets_counts = (
+                    wandb.Histogram(all_targets) if wandb.run is not None else None
+                )
 
         if epoch % (num_epochs // 10) == 0 or epoch == num_epochs - 1:
             print(f"Epoch [{epoch+1}/{num_epochs}] " f"Loss: {train_epoch_loss:.4f} ")

@@ -3,6 +3,7 @@ import typing
 import torch
 from torch.nn.utils.rnn import pad_sequence
 from torch.utils.data import DataLoader, random_split
+import wandb
 
 from lru_comparison.experiments.exp3.exp3_dataset import (
     NoiseMemorySequencesDataset,
@@ -11,25 +12,17 @@ from lru_comparison.modeling.evaluate import evaluate
 from lru_comparison.modeling.lru_model import LRU
 from lru_comparison.modeling.lstm_model import LSTM
 from lru_comparison.modeling.train import train
-import wandb
+
 
 class NoiseMemorySeqExp:
     def __init__(
-        self,
-        type: typing.Literal["a", "b", "c"],
-        lr,
-        batch_size,
-        hidden_size,
-        lag,
-        lstm_gate
+        self, type: typing.Literal["a", "b", "c"], lr, batch_size, hidden_size, lag, lstm_gate
     ) -> None:
-        dataset = NoiseMemorySequencesDataset(
-            task_type=type, lag=lag, n_samples=2000, n=1
-        )
+        dataset = NoiseMemorySequencesDataset(task_type=type, lag=lag, n_samples=2000, n=1)
         train_size = int(0.75 * len(dataset))
         val_size = len(dataset) - train_size
         self.train_dataset, self.val_dataset = random_split(dataset, [train_size, val_size])
-        
+
         self.test_dataset = NoiseMemorySequencesDataset(
             task_type=type, lag=lag, n_samples=1000, n=1
         )
@@ -80,16 +73,8 @@ class NoiseMemorySeqExp:
                 "optimizer": lstm_optimizer,
                 "model_type": "lstm-many-to-one",
             },
-            "lru": {
-                "model": lru, 
-                "optimizer": lru_optimizer, 
-                "model_type": "lru"
-            },
+            "lru": {"model": lru, "optimizer": lru_optimizer, "model_type": "lru"},
         }
-
-
-
-    
 
     def run_experiment(self):
         num_epochs = wandb.config.get("epochs", 200) if wandb.run is not None else 200
@@ -122,7 +107,7 @@ class NoiseMemorySeqExp:
                 model_name=model_name,
                 for_loss_transformations=self.for_loss_transformations,
             )
-        
+
     def _regression_threshold_eval(self, preds, targets):
         # last_preds = preds[:, -1] if preds.dim() == 3 else preds
         if preds.dim() == 3:
@@ -146,12 +131,12 @@ class NoiseMemorySeqExp:
         inputs, targets = zip(*batch)
         inputs_padded = pad_sequence(inputs, batch_first=True, padding_value=0.0)
         return inputs_padded, torch.stack(targets)
-    
+
     def initialize_forget_gate_bias(model: LSTM, value: float = 1.0):
         for name, param in model.lstm.named_parameters():
             if "bias" in name:
                 n = param.size(0)
                 start, end = n // 4, n // 2
-                
+
                 with torch.no_grad():
                     param[start:end].fill_(value)

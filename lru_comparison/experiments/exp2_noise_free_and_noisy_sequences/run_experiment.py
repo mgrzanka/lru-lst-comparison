@@ -1,7 +1,8 @@
+import wandb
+
 from lru_comparison.experiments.exp2_noise_free_and_noisy_sequences.exp2_experiment import (
     NoiseFreeNoisySeqExp,
 )
-import wandb
 
 hidden_size = 64
 emb_dim = 16
