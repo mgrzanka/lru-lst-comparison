@@ -1,7 +1,6 @@
 import typing
 
 import torch
-
 import wandb
 
 
@@ -91,7 +90,7 @@ def evaluate(
                 total += evaluation_res[1]
 
                 all_preds.append(predicted.detach().cpu().reshape(-1))
-                if targets.dim() > 1 and targets.shape[-1] > 1: # one-hot
+                if targets.dim() > 1 and targets.shape[-1] > 1:  # one-hot
                     _, target_classes = torch.max(targets, dim=-1)
                     all_targets.append(target_classes.detach().cpu().reshape(-1))
                 else:

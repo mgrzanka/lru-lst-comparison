@@ -19,4 +19,3 @@ def get_generator(seed: int):
     generator = torch.Generator()
     generator.manual_seed(seed)
     return generator
-

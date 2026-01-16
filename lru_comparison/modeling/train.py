@@ -2,9 +2,9 @@ import typing
 
 import numpy as np
 import torch
+import wandb
 
 from lru_comparison.modeling.evaluate import evaluate
-import wandb
 
 
 def train(

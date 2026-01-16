@@ -1,7 +1,7 @@
-import numpy as np
-import typing
 import itertools
+import typing
 
+import numpy as np
 import torch
 from torch.utils.data import Dataset
 
@@ -36,8 +36,8 @@ class TemporalOrderProblemDataset(Dataset):
             seq_len = np.random.randint(100, 111)
 
             seq_matrix = np.zeros((seq_len, len(input_symbols)), dtype=np.float32)
-            noise_indices = np.random.randint(0, 4, size=seq_len-2)
-            seq_matrix[np.arange(1, seq_len-1), noise_indices] = 1
+            noise_indices = np.random.randint(0, 4, size=seq_len - 2)
+            seq_matrix[np.arange(1, seq_len - 1), noise_indices] = 1
 
             seq_matrix[0, char2idx_int["E"]] = 1
             seq_matrix[-1, char2idx_int["B"]] = 1

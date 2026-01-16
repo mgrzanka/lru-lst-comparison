@@ -1,7 +1,10 @@
-from lru_comparison.experiments.exp6_temporal_order.exp6_experiment import TemporalOrderExperiment
-from lru_comparison.utils import set_seed
-import wandb
 import numpy as np
+import wandb
+
+from lru_comparison.experiments.exp6_temporal_order.exp6_experiment import (
+    TemporalOrderExperiment,
+)
+from lru_comparison.utils import set_seed
 
 seeds = [42, 52, 62, 72, 82]
 
@@ -92,10 +95,18 @@ def _log_summary_statistics(task_type, all_results, wandb_cfg_base):
     wandb.finish()
 
     print(f"\n=== Task 6{task_type} Summary (over {len(all_results)} runs) ===")
-    print(f"LSTM - Accuracy: {np.mean(lstm_accs):.4f} ± {np.std(lstm_accs):.4f} [{np.min(lstm_accs):.4f}, {np.max(lstm_accs):.4f}]")
-    print(f"LSTM - Loss: {np.mean(lstm_losses):.4f} ± {np.std(lstm_losses):.4f} [{np.min(lstm_losses):.4f}, {np.max(lstm_losses):.4f}]")
-    print(f"LRU  - Accuracy: {np.mean(lru_accs):.4f} ± {np.std(lru_accs):.4f} [{np.min(lru_accs):.4f}, {np.max(lru_accs):.4f}]")
-    print(f"LRU  - Loss: {np.mean(lru_losses):.4f} ± {np.std(lru_losses):.4f} [{np.min(lru_losses):.4f}, {np.max(lru_losses):.4f}]")
+    print(
+        f"LSTM - Accuracy: {np.mean(lstm_accs):.4f} ± {np.std(lstm_accs):.4f} [{np.min(lstm_accs):.4f}, {np.max(lstm_accs):.4f}]"
+    )
+    print(
+        f"LSTM - Loss: {np.mean(lstm_losses):.4f} ± {np.std(lstm_losses):.4f} [{np.min(lstm_losses):.4f}, {np.max(lstm_losses):.4f}]"
+    )
+    print(
+        f"LRU  - Accuracy: {np.mean(lru_accs):.4f} ± {np.std(lru_accs):.4f} [{np.min(lru_accs):.4f}, {np.max(lru_accs):.4f}]"
+    )
+    print(
+        f"LRU  - Loss: {np.mean(lru_losses):.4f} ± {np.std(lru_losses):.4f} [{np.min(lru_losses):.4f}, {np.max(lru_losses):.4f}]"
+    )
 
 
 if __name__ == "__main__":

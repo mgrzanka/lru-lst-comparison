@@ -1,8 +1,13 @@
 import typing
 
+import matplotlib.pyplot as plt
+import numpy as np
+import seaborn as sns
+from sklearn.metrics import confusion_matrix
 import torch
 from torch.nn.utils.rnn import pad_sequence
 from torch.utils.data import DataLoader, random_split
+import wandb
 
 from lru_comparison.experiments.exp6_temporal_order.exp6_dataset import (
     TemporalOrderProblemDataset,
@@ -12,11 +17,6 @@ from lru_comparison.modeling.lru_model import LRU
 from lru_comparison.modeling.lstm_model import LSTM
 from lru_comparison.modeling.train import train
 from lru_comparison.utils import get_generator
-import wandb
-import matplotlib.pyplot as plt
-import numpy as np
-import seaborn as sns
-from sklearn.metrics import confusion_matrix
 
 
 class TemporalOrderExperiment:
@@ -30,9 +30,7 @@ class TemporalOrderExperiment:
         n_samples_test=1000,
         seed: int = 42,
     ) -> None:
-        dataset = TemporalOrderProblemDataset(
-            task_type=task_type, n_samples=n_samples_train
-        )
+        dataset = TemporalOrderProblemDataset(task_type=task_type, n_samples=n_samples_train)
         train_size = int(0.75 * len(dataset))
         val_size = len(dataset) - train_size
 
@@ -52,7 +50,11 @@ class TemporalOrderExperiment:
         self.for_loss_transformations = None
 
         self.train_loader = DataLoader(
-            self.train_dataset, batch_size=batch_size, shuffle=True, collate_fn=collate, generator=generator
+            self.train_dataset,
+            batch_size=batch_size,
+            shuffle=True,
+            collate_fn=collate,
+            generator=generator,
         )
         self.val_loader = DataLoader(
             self.val_dataset, batch_size=batch_size, shuffle=False, collate_fn=collate
@@ -156,9 +158,7 @@ class TemporalOrderExperiment:
             x - width / 2, accuracies, width, label="Accuracy", color="#4CAF50", alpha=0.8
         )
         ax2 = ax1.twinx()
-        bars2 = ax2.bar(
-            x + width / 2, losses, width, label="Loss", color="#F44336", alpha=0.8
-        )
+        bars2 = ax2.bar(x + width / 2, losses, width, label="Loss", color="#F44336", alpha=0.8)
 
         ax1.set_xlabel("Model")
         ax1.set_ylabel("Accuracy", color="#4CAF50")
