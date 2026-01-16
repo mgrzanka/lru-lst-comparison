@@ -3,6 +3,7 @@ import typing
 import numpy as np
 import torch
 import wandb
+import wandb
 
 from lru_comparison.modeling.evaluate import evaluate
 
@@ -58,18 +59,19 @@ def train(
                 out, hidden = model(inputs, lstm_type=model_type)
 
             if PAD is not None:
-                if inputs.dim() == 2:
-                    seq_lengths = (inputs != PAD).sum(dim=1)
-                elif inputs.dim() == 3:
-                    seq_lengths = (inputs != PAD).any(dim=-1).long().sum(dim=1)
-                else:
-                    raise ValueError(f"Unsupported input dimension: {inputs.dim()}")
+                if out.dim() == 3 and out.size(1) > 1:
+                    if inputs.dim() == 2:
+                        seq_lengths = (inputs != PAD).sum(dim=1)
+                    elif inputs.dim() == 3:
+                        seq_lengths = (inputs != PAD).any(dim=-1).long().sum(dim=1)
+                    else:
+                        raise ValueError(f"Unsupported input dimension: {inputs.dim()}")
 
-                last_valid_indices = seq_lengths - 1
-                batch_indices = torch.arange(inputs.size(0)).to(inputs.device)
+                    last_valid_indices = seq_lengths - 1
+                    batch_indices = torch.arange(inputs.size(0)).to(inputs.device)
 
-                out = out[batch_indices, last_valid_indices]
-                out = out.unsqueeze(1)
+                    out = out[batch_indices, last_valid_indices]
+                    out = out.unsqueeze(1)
                 if for_loss_transformations:
                     targets = for_loss_transformations(targets)
 
@@ -83,16 +85,23 @@ def train(
                     out_ce = out.reshape(B * T, V)
                 loss = criterion(out_ce, targets_ce)
             else:
-                out = out.squeeze(1) if out.dim() > targets.dim() else out
-                loss = criterion(out, targets)
+                if only_last_timestep_error:
+                    out_mse = out[:, -1, :]
+                    loss = criterion(out_mse, targets)
+                else:
+                    loss = criterion(out, targets)
 
             loss.backward()
+            torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
             optimizer.step()
 
             running_loss += loss.item()
 
             if classification_evaluation_func is not None:
-                _, predicted = torch.max(out, dim=-1)
+                if isinstance(criterion, torch.nn.CrossEntropyLoss):
+                    _, predicted = torch.max(out, dim=-1)
+                else:
+                    predicted = out
                 eval_res = classification_evaluation_func(predicted, targets)
                 correct += eval_res[0]
                 total += eval_res[1]
@@ -116,8 +125,17 @@ def train(
         train_epoch_acc, val_preds_counts, val_targets_counts = None, None, None
         if classification_evaluation_func is not None:
             train_epoch_acc = correct / total
-            val_preds_counts = np.bincount(all_preds.astype(np.int64))
-            val_targets_counts = np.bincount(all_targets.astype(np.int64))
+            if all_preds.dtype in [np.int64, np.int32] and all_targets.dtype in [
+                np.int64,
+                np.int32,
+            ]:
+                val_preds_counts = np.bincount(all_preds)
+                val_targets_counts = np.bincount(all_targets)
+            else:
+                val_preds_counts = wandb.Histogram(all_preds) if wandb.run is not None else None
+                val_targets_counts = (
+                    wandb.Histogram(all_targets) if wandb.run is not None else None
+                )
 
         if epoch % (num_epochs // 10) == 0 or epoch == num_epochs - 1:
             print(f"Epoch [{epoch+1}/{num_epochs}] " f"Loss: {train_epoch_loss:.4f} ")

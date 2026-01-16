@@ -1,5 +1,7 @@
 import wandb
 
+import wandb
+
 from lru_comparison.experiments.exp2_noise_free_and_noisy_sequences.exp2_experiment import (
     NoiseFreeNoisySeqExp,
 )
