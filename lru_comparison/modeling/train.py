@@ -2,9 +2,9 @@ import typing
 
 import numpy as np
 import torch
+import wandb
 
 from lru_comparison.modeling.evaluate import evaluate
-import wandb
 
 
 def train(
@@ -37,14 +37,13 @@ def train(
         running_loss = 0.0
         correct = 0
         total = 0
-        
 
         for batch in train_data_loader:
             if len(batch) == 3:
                 inputs, targets, lengths = batch[0], batch[1], batch[2]
             elif isinstance(batch, (list, tuple)) and len(batch) >= 2:
                 inputs, targets = batch[0], batch[1]
-                lengths=None
+                lengths = None
             else:
                 raise ValueError(
                     "Each batch must contain at least (inputs, targets). "
