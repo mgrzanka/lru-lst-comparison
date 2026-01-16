@@ -4,7 +4,7 @@ import numpy as np
 import torch
 import wandb
 
-from lru_comparison.modeling.evaluate import evaluate
+from src.modeling.evaluate import evaluate
 
 
 def train(
@@ -131,12 +131,14 @@ def train(
                 val_preds_counts = np.bincount(all_preds)
                 val_targets_counts = np.bincount(all_targets)
             else:
-                val_preds_counts = wandb.Histogram(all_preds) if wandb.run is not None else None
+                val_preds_counts = wandb.Histogram(all_preds.tolist()) if wandb.run is not None else None
                 val_targets_counts = (
-                    wandb.Histogram(all_targets) if wandb.run is not None else None
+                    wandb.Histogram(all_targets.tolist()) if wandb.run is not None else None
                 )
 
-        if epoch % (num_epochs // 10) == 0 or epoch == num_epochs - 1:
+        log_interval = max(1, num_epochs // 10)
+
+        if epoch % log_interval == 0 or epoch == num_epochs - 1:
             print(f"Epoch [{epoch+1}/{num_epochs}] " f"Loss: {train_epoch_loss:.4f} ")
             if classification_evaluation_func is not None:
                 print(f"Train acc: {train_epoch_acc:.4f}, Val acc: {val_acc}")

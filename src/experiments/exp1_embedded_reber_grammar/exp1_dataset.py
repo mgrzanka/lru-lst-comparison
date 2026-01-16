@@ -1,5 +1,8 @@
 from random import random
 import numpy as np
+import torch
+from torch.nn.utils.rnn import pad_sequence
+
 
 def _embedded_reber_grammar():
     word = "B"
@@ -21,7 +24,8 @@ def _embedded_reber_grammar():
 
 def get_data(size=256):
     onehot = []
-    alphabet = {"T":[1, 0, 0, 0, 0, 0, 0,],
+    onehot_y = []
+    alphabet_X = {"T":[1, 0, 0, 0, 0, 0, 0,],
                 "P":[0, 1, 0, 0, 0, 0, 0,],
                 "E":[0, 0, 1, 0, 0, 0, 0,],
                 "S":[0, 0, 0, 1, 0, 0, 0,],
@@ -29,9 +33,25 @@ def get_data(size=256):
                 "X":[0, 0, 0, 0, 0, 1, 0,],
                 "V":[0, 0, 0, 0, 0, 0, 1,]}
 
+    alphabet_Y = {"T":[1, 0, 0, 1, 1, 1, 1,],
+                "P":[1, 0, 0, 1, 0, 1, 1,],
+                "E":[1, 1, 0, 0, 0, 0, 0,],
+                "S":[0, 0, 1, 1, 0, 1, 0,],
+                "B":[1, 1, 0, 0, 0, 0, 0,],
+                "X":[1, 0, 0, 1, 0, 1, 0,],
+                "V":[0, 1, 0, 0, 0, 0, 1,]
+    }
+
     for _ in range(size):
         seq = []
+        seq_y = []
         for char in _embedded_reber_grammar():
-            seq.append(alphabet[char])
+            seq.append(alphabet_X[char])
+            seq_y.append(alphabet_Y[char])
         onehot.append(np.array(seq, dtype=np.float32))
-    return onehot
+        onehot_y.append(np.array(seq_y, dtype=np.float32))
+    onehot = [torch.tensor(s) for s in onehot]
+    onehot_y = [torch.tensor(s) for s in onehot_y]
+    onehot = pad_sequence(onehot, batch_first=True, padding_value=0.0)
+    onehot_y = pad_sequence(onehot_y, batch_first=True, padding_value=0.0)
+    return onehot, onehot_y

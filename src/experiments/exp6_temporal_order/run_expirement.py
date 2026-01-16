@@ -1,10 +1,10 @@
 import numpy as np
 import wandb
 
-from lru_comparison.experiments.exp6_temporal_order.exp6_experiment import (
+from src.experiments.exp6_temporal_order.exp6_experiment import (
     TemporalOrderExperiment,
 )
-from lru_comparison.utils import set_seed
+from src.utils import set_seed
 
 seeds = [42, 52, 62, 72, 82]
 

@@ -1,9 +1,9 @@
 import wandb
 
-from lru_comparison.experiments.exp2_noise_free_and_noisy_sequences.exp2_experiment import (
+from src.experiments.exp2_noise_free_and_noisy_sequences.exp2_experiment import (
     NoiseFreeNoisySeqExp,
 )
-from lru_comparison.utils import set_seed
+from src.utils import set_seed
 
 SEED = 42
 

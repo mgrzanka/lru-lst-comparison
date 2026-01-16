@@ -9,14 +9,14 @@ from torch.nn.utils.rnn import pad_sequence
 from torch.utils.data import DataLoader, random_split
 import wandb
 
-from lru_comparison.experiments.exp6_temporal_order.exp6_dataset import (
+from src.experiments.exp6_temporal_order.exp6_dataset import (
     TemporalOrderProblemDataset,
 )
-from lru_comparison.modeling.evaluate import evaluate
-from lru_comparison.modeling.lru_model import LRU
-from lru_comparison.modeling.lstm_model import LSTM
-from lru_comparison.modeling.train import train
-from lru_comparison.utils import get_generator
+from src.modeling.evaluate import evaluate
+from src.modeling.lru_model import LRU
+from src.modeling.lstm_model import LSTM
+from src.modeling.train import train
+from src.utils import get_generator
 
 
 class TemporalOrderExperiment:
