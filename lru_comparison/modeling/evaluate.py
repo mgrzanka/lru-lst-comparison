@@ -36,11 +36,8 @@ def evaluate(
 
     with torch.no_grad():
         for batch in val_data_loader:
-            if len(batch) == 3:
-                inputs, targets, lengths = batch[0], batch[1], batch[2]
-            elif isinstance(batch, (list, tuple)) and len(batch) >= 2:
+            if isinstance(batch, (list, tuple)) and len(batch) >= 2:
                 inputs, targets = batch[0], batch[1]
-                lengths = None
             else:
                 raise ValueError(
                     "Each batch must contain at least (inputs, targets). "
@@ -50,19 +47,25 @@ def evaluate(
             targets = targets.to(device)
 
             if model_type == "lru":
+                # out, state = model.forward_inference(inputs)
                 out = model(inputs)
-            elif model_type == "lru-many-to-one":
-                out = model(inputs, lru_type=model_type, lengths=lengths)
             else:
-                out, hidden = model(inputs, lstm_type=model_type, lengths=lengths)
+                out, hidden = model(inputs, lstm_type=model_type)
 
             if PAD is not None:
-                seq_lengths = (inputs != PAD).sum(dim=1)
-                last_valid_indices = seq_lengths - 1
-                batch_indices = torch.arange(inputs.size(0)).to(inputs.device)
+                if out.dim() == 3 and out.size(1) > 1:
+                    if inputs.dim() == 2:
+                        seq_lengths = (inputs != PAD).sum(dim=1)
+                    elif inputs.dim() == 3:
+                        seq_lengths = (inputs != PAD).any(dim=-1).long().sum(dim=1)
+                    else:
+                        raise ValueError(f"Unsupported input dimension: {inputs.dim()}")
 
-                out = out[batch_indices, last_valid_indices]
-                out = out.unsqueeze(1)
+                    last_valid_indices = seq_lengths - 1
+                    batch_indices = torch.arange(inputs.size(0)).to(inputs.device)
+
+                    out = out[batch_indices, last_valid_indices]
+                    out = out.unsqueeze(1)
                 if for_loss_transformations:
                     targets = for_loss_transformations(targets)
 
@@ -76,27 +79,35 @@ def evaluate(
                     out_ce = out.reshape(B * T, V)
                 loss = criterion(out_ce, targets_ce)
             else:
-                loss = criterion(out, targets)
+                if only_last_timestep_error:
+                    if out.dim() == 3:
+                        out_final = out[:, -1, :]
+                    else:
+                        out_final = out
+                    if targets.dim() == 1:
+                        targets = targets.unsqueeze(1)
+                    loss = criterion(out_final, targets)
+                else:
+                    loss = criterion(out, targets)
 
             val_loss += loss.item()
-            if model_type == "lru-many-to-one" and classification_evaluation_func is not None:
-                predicted = out.detach()
-                evaluation_res = classification_evaluation_func(predicted, targets)
-                correct += evaluation_res[0]
-                total += evaluation_res[1]
 
-                all_preds.append(predicted.detach().cpu().reshape(-1))
-                all_targets.append(targets.detach().cpu().reshape(-1))
-
-            elif classification_evaluation_func is not None:
-                _, predicted = torch.max(out, dim=-1)
+            if classification_evaluation_func is not None:
+                if isinstance(criterion, torch.nn.CrossEntropyLoss):
+                    _, predicted = torch.max(out, dim=-1)
+                else:
+                    predicted = out
 
                 evaluation_res = classification_evaluation_func(predicted, targets)
                 correct += evaluation_res[0]
                 total += evaluation_res[1]
 
                 all_preds.append(predicted.detach().cpu().reshape(-1))
-                all_targets.append(targets.detach().cpu().reshape(-1))
+                if targets.dim() > 1 and targets.shape[-1] > 1:  # one-hot
+                    _, target_classes = torch.max(targets, dim=-1)
+                    all_targets.append(target_classes.detach().cpu().reshape(-1))
+                else:
+                    all_targets.append(targets.detach().cpu().reshape(-1).long())
             else:
                 all_preds.append(out.detach().cpu().reshape(-1))
                 all_targets.append(targets.detach().cpu().reshape(-1))

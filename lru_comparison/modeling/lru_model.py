@@ -1,5 +1,4 @@
 import math
-from typing import Literal
 
 import torch
 import torch.fft as fft
@@ -39,7 +38,10 @@ class LRU(nn.Module):
             )
             lru_input_size = hidden_size
         elif emb_dim is not None and vocab_size is not None:  # symbolic data need embedding
-            self.input_layer = nn.Embedding(vocab_size, emb_dim, padding_idx=0)
+            self.input_layer = nn.Embedding(
+                vocab_size,
+                emb_dim,
+            )
             lru_input_size = emb_dim
         else:
             raise ValueError(
@@ -89,10 +91,7 @@ class LRU(nn.Module):
                 batch_size, self.hidden_size, device=input.device, dtype=torch.cfloat
             )
 
-        if len(input.shape) == 1:  # symbolic data: (Batch,)
-            processed_input = self.input_layer(input)
-        else:  # continuous data: (Batch, input_size)
-            processed_input = self.input_layer(input)
+        processed_input = self.input_layer(input)
 
         nu = torch.exp(self.nu_log)
         theta = torch.exp(self.theta_log)
@@ -140,18 +139,16 @@ class LRU(nn.Module):
         out = torch.stack(outputs, dim=1)
         return out, state
 
-    def forward(self, input, lru_type: Literal["lru", "lru-many-to-one"] = "lru", lengths=None):
+    def forward(self, input):
         """
         Convolutional mode. Use for training.
         Params:
             :param input: (Batch, Seq_Len, Input_Size) for continuous or (Batch, Seq_Len) for symbolic
         """
-        if len(input.shape) == 2:  # symbolic data: (Batch, Seq_Len)
-            processed_input = self.input_layer(input)  # (Batch, Seq_Len, emb_dim)
-            seq_len = input.shape[1]
-        else:  # continuous data: (Batch, Seq_Len, Input_Size)
-            processed_input = self.input_layer(input)  # (Batch, Seq_Len, hidden_size)
-            seq_len = input.shape[1]
+        processed_input = self.input_layer(
+            input
+        )  # (Batch, Seq_Len, hidden_size) / (Batch, Seq_Len, emb_dim)
+        seq_len = input.shape[1]
 
         nu = torch.exp(self.nu_log)
         theta = torch.exp(self.theta_log)
@@ -175,23 +172,27 @@ class LRU(nn.Module):
         y_out = fft.ifft(y_f, n=2 * seq_len, dim=1)
         y_out = y_out[:, :seq_len, :]  # delete padding
 
-        if lru_type == "lru-many-to-one":
-            idx = (lengths - 1).view(-1, 1, 1).to(y_out.device)
-
-            y_last = torch.gather(y_out, 1, idx.expand(-1, 1, y_out.size(-1)))
-
-            input_last = torch.gather(
-                processed_input, 1, idx.expand(-1, 1, processed_input.size(-1))
-            )
-
-            out_projected = torch.matmul(y_last, C.t())
-            raw_out = out_projected.real + torch.matmul(input_last, self.D.t())
-
-            out = self.output_mlp(raw_out)
-            return out.squeeze(1)
-
         out_projected = torch.matmul(y_out, C.t())
         raw_out = out_projected.real + torch.matmul(processed_input, self.D.t())
         out = self.output_mlp(raw_out)
 
         return out
+
+    def __str__(self) -> str:
+        try:
+            if isinstance(self.input_layer, nn.Embedding):
+                input_info = f"emb_dim={self.input_layer.embedding_dim}, vocab_size={self.input_layer.num_embeddings}"
+            else:
+                first = self.input_layer[0]
+                input_info = f"input_size={getattr(first, 'in_features', '?')}"
+        except Exception:
+            input_info = "input_size=?"
+
+        b_shape = tuple(self.B_re.shape) if hasattr(self, "B_re") else "?"
+        c_shape = tuple(self.C_re.shape) if hasattr(self, "C_re") else "?"
+        d_shape = tuple(self.D.shape) if hasattr(self, "D") else "?"
+
+        return (
+            f"LRU(hidden_size={self.hidden_size}, output_size={self.C_re.shape[0] if hasattr(self, 'C_re') else '?'}, "
+            f"{input_info}, B={b_shape}, C={c_shape}, D={d_shape})"
+        )
