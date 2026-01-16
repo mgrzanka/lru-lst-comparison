@@ -53,7 +53,13 @@ def evaluate(
                 out, hidden = model(inputs, lstm_type=model_type)
 
             if PAD is not None:
-                seq_lengths = (inputs != PAD).sum(dim=1)
+                if inputs.dim() == 2:
+                    seq_lengths = (inputs != PAD).sum(dim=1)
+                elif inputs.dim() == 3:
+                    seq_lengths = (inputs != PAD).any(dim=-1).long().sum(dim=1)
+                else:
+                    raise ValueError(f"Unsupported input dimension: {inputs.dim()}")
+
                 last_valid_indices = seq_lengths - 1
                 batch_indices = torch.arange(inputs.size(0)).to(inputs.device)
 
@@ -72,6 +78,7 @@ def evaluate(
                     out_ce = out.reshape(B * T, V)
                 loss = criterion(out_ce, targets_ce)
             else:
+                out = out.squeeze(1) if out.dim() > targets.dim() else out
                 loss = criterion(out, targets)
 
             val_loss += loss.item()
@@ -84,7 +91,11 @@ def evaluate(
                 total += evaluation_res[1]
 
                 all_preds.append(predicted.detach().cpu().reshape(-1))
-                all_targets.append(targets.detach().cpu().reshape(-1))
+                if targets.dim() > 1 and targets.shape[-1] > 1: # one-hot
+                    _, target_classes = torch.max(targets, dim=-1)
+                    all_targets.append(target_classes.detach().cpu().reshape(-1))
+                else:
+                    all_targets.append(targets.detach().cpu().reshape(-1).long())
             else:
                 all_preds.append(out.detach().cpu().reshape(-1))
                 all_targets.append(targets.detach().cpu().reshape(-1))
