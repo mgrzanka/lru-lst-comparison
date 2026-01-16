@@ -2,6 +2,7 @@ import math
 import torch
 import torch.nn as nn
 import torch.fft as fft
+from typing import Literal
 
 
 class LRU(nn.Module):
@@ -127,7 +128,7 @@ class LRU(nn.Module):
         out = torch.stack(outputs, dim=1)
         return out, state
 
-    def forward(self, input):
+    def forward(self, input, lru_type: Literal["lru", "lru-many-to-one"]="lru", lengths=None):
         """
         Convolutional mode. Use for training.
         Params:
@@ -161,6 +162,19 @@ class LRU(nn.Module):
         y_f = u_f * k_f
         y_out = fft.ifft(y_f, n=2*seq_len, dim=1)
         y_out = y_out[:, :seq_len, :]   # delete padding
+
+        if lru_type == "lru-many-to-one":
+            idx = (lengths - 1).view(-1, 1, 1).to(y_out.device)
+    
+            y_last = torch.gather(y_out, 1, idx.expand(-1, 1, y_out.size(-1)))
+            
+            input_last = torch.gather(processed_input, 1, idx.expand(-1, 1, processed_input.size(-1)))
+
+            out_projected = torch.matmul(y_last, C.t())
+            raw_out = out_projected.real + torch.matmul(input_last, self.D.t())
+
+            out = self.output_mlp(raw_out)
+            return out.squeeze(1) 
 
         out_projected = torch.matmul(y_out, C.t())
         raw_out = out_projected.real + torch.matmul(processed_input, self.D.t())

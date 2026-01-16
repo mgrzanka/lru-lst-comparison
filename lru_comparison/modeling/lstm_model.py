@@ -56,7 +56,8 @@ class LSTM(nn.Module):
         self,
         input_seq: torch.Tensor,
         hidden=None,
-        lstm_type: Literal["many-to-one", "many-to-many"] = "many-to-one"
+        lstm_type: Literal["many-to-one", "many-to-many"] = "many-to-one",
+        lengths:torch.Tensor=None
     ):
         """Performs inference on the model.
         Params:
@@ -72,13 +73,28 @@ class LSTM(nn.Module):
         """
         if lstm_type not in ("lstm-many-to-one", "lstm-many-to-many"):
             raise ValueError("Wrong LSTM type")
-
+        
         input_layer_out = self.input_layer(input_seq)
-        lstm_out, hidden = self.lstm(input_layer_out, hidden)
+        if lengths is not None:
+            x = self.input_layer(input_seq)
+    
+            # Pakujemy sekwencję, żeby LSTM nie liczył paddingu
+            packed_x = nn.utils.rnn.pack_padded_sequence(
+                x, lengths.cpu(), batch_first=True, enforce_sorted=False
+            )
+            
+            _, (h_n, c_n) = self.lstm(packed_x, hidden)
+            
+            # h_n[-1] to zawsze stan po OSTATNIM rzeczywistym elemencie
+            out = self.output_mlp(h_n[-1]) 
+            return out.unsqueeze(1), (h_n, c_n)
+
+        else:
+            lstm_out, hidden = self.lstm(input_layer_out, hidden)
 
         if lstm_type == "lstm-many-to-one":
             out = lstm_out[:, -1, :]                 # (batch, hidden_size)
-            out = self.output_mlp(out).unsqueeze(1)  # (batch, 1, output_size)
+            out = self.output_mlp(out)               # (batch, output_size)
         else:
             out = self.output_mlp(lstm_out)          # (batch, seq_len, output_size)
 

@@ -37,8 +37,11 @@ def evaluate(
 
     with torch.no_grad():
         for batch in val_data_loader:
-            if isinstance(batch, (list, tuple)) and len(batch) >= 2:
+            if len(batch) == 3:
+                inputs, targets, lengths = batch[0], batch[1], batch[2]
+            elif isinstance(batch, (list, tuple)) and len(batch) >= 2:
                 inputs, targets = batch[0], batch[1]
+                lengths = None
             else:
                 raise ValueError(
                     "Each batch must contain at least (inputs, targets). "
@@ -48,9 +51,11 @@ def evaluate(
             targets = targets.to(device)
 
             if model_type == "lru":
-                out, state = model.forward_inference(inputs)
+                out = model(inputs)
+            elif model_type == "lru-many-to-one":
+                out = model(inputs, lru_type=model_type, lengths=lengths)
             else:
-                out, hidden = model(inputs, lstm_type=model_type)
+                out, hidden = model(inputs, lstm_type=model_type, lengths=lengths)
 
             if PAD is not None:
                 seq_lengths = (inputs != PAD).sum(dim=1)
@@ -75,8 +80,16 @@ def evaluate(
                 loss = criterion(out, targets)
 
             val_loss += loss.item()
+            if model_type == "lru-many-to-one" and classification_evaluation_func is not None:
+                predicted = out.detach()
+                evaluation_res = classification_evaluation_func(predicted, targets)
+                correct += evaluation_res[0]
+                total += evaluation_res[1]
 
-            if classification_evaluation_func is not None:
+                all_preds.append(predicted.detach().cpu().reshape(-1))
+                all_targets.append(targets.detach().cpu().reshape(-1))
+
+            elif classification_evaluation_func is not None:
                 _, predicted = torch.max(out, dim=-1)
 
                 evaluation_res = classification_evaluation_func(predicted, targets)

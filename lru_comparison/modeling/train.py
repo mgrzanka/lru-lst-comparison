@@ -15,7 +15,7 @@ def train(
     criterion,
     num_epochs,
     model_type: typing.Literal[
-        "lstm-many-to-one", "lstm-many-to-many", "lru"
+        "lstm-many-to-one", "lstm-many-to-many", "lru", "lru-many-to-one"
     ] = "lstm-many-to-one",
     wandb_cfg=None,
     classification_evaluation_func=None,
@@ -37,10 +37,14 @@ def train(
         running_loss = 0.0
         correct = 0
         total = 0
+        
 
         for batch in train_data_loader:
-            if isinstance(batch, (list, tuple)) and len(batch) >= 2:
+            if len(batch) == 3:
+                inputs, targets, lengths = batch[0], batch[1], batch[2]
+            elif isinstance(batch, (list, tuple)) and len(batch) >= 2:
                 inputs, targets = batch[0], batch[1]
+                lengths=None
             else:
                 raise ValueError(
                     "Each batch must contain at least (inputs, targets). "
@@ -54,8 +58,10 @@ def train(
 
             if model_type == "lru":
                 out = model(inputs)
+            elif model_type == "lru-many-to-one":
+                out = model(inputs, lru_type=model_type, lengths=lengths)
             else:
-                out, hidden = model(inputs, lstm_type=model_type)
+                out, hidden = model(inputs, lstm_type=model_type, lengths=lengths)
 
             if PAD is not None:
                 seq_lengths = (inputs != PAD).sum(dim=1)
@@ -112,7 +118,9 @@ def train(
             val_preds_counts = np.bincount(all_preds)
             val_targets_counts = np.bincount(all_targets)
 
-        if epoch % (num_epochs // 10) == 0 or epoch == num_epochs - 1:
+        division = num_epochs // 10 if num_epochs // 10 != 0 else 1
+
+        if epoch % division == 0 or epoch == num_epochs - 1:
             print(f"Epoch [{epoch+1}/{num_epochs}] " f"Loss: {train_epoch_loss:.4f} ")
             if classification_evaluation_func is not None:
                 print(f"Train acc: {train_epoch_acc:.4f}, Val acc: {val_acc}")
